@@ -1,0 +1,68 @@
+name: Deploy Chatbot Stack
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, docker-deploy]
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create restricted .env file
+        shell: bash
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_DATABASE: ${{ vars.MYSQL_DATABASE || 'chatbot' }}
+          MYSQL_USER: ${{ vars.MYSQL_USER || 'chatbot_user' }}
+        run: |
+          umask 077
+          cat <<EOF > .env
+          MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+          MYSQL_DATABASE=${MYSQL_DATABASE}
+          MYSQL_USER=${MYSQL_USER}
+          DB_USER=${MYSQL_USER}
+          MYSQL_PASSWORD=${MYSQL_PASSWORD}
+          DB_PASSWORD=${MYSQL_PASSWORD}
+          DB_HOST=database
+          EOF
+          chmod 600 .env
+
+      - name: Validate Compose configuration
+        run: docker compose config -q
+
+      - name: Build and deploy stack
+        run: docker compose up --build -d --remove-orphans
+
+      - name: Wait for health endpoint
+        shell: bash
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health | grep -q '"status":"ok"'; then
+              echo "Health check passed."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Health check failed."
+          docker compose ps
+          docker compose logs --tail=50
+          exit 1
+
+      - name: Show running services
+        if: always()
+        run: docker compose ps
