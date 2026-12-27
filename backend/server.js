@@ -19,13 +19,17 @@ app.use((req, res, next) => {
 // Database configuration
 const dbConfig = {
   host: process.env.DB_HOST || 'database',
+  port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'chatbot_user',
   password: process.env.DB_PASSWORD || 'chatbot_password',
-  database: process.env.DB_NAME || 'chatbot_db'
+  database: process.env.DB_NAME || 'chatbot_db',
+  allowPublicKeyRetrieval: true,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
 };
 
 let pool;
-
 // Initialize database connection pool
 async function initializeDatabase() {
   try {
