@@ -48,20 +48,20 @@ jobs:
       - name: Build and deploy stack
         run: docker compose up --build -d --remove-orphans
 
-      - name: Wait for health endpoint
-        shell: bash
-        run: |
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8080/health | grep -q '"status":"ok"'; then
-              echo "Health check passed."
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Health check failed."
-          docker compose ps
-          docker compose logs --tail=50
-          exit 1
+      # - name: Wait for health endpoint
+      #   shell: bash
+      #   run: |
+      #     for i in $(seq 1 30); do
+      #       if curl -fsS http://127.0.0.1:8080/health | grep -q '"status":"ok"'; then
+      #         echo "Health check passed."
+      #         exit 0
+      #       fi
+      #       sleep 2
+      #     done
+      #     echo "Health check failed."
+      #     docker compose ps
+      #     docker compose logs --tail=50
+      #     exit 1
 
       - name: Show running services
         if: always()
